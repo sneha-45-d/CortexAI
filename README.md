@@ -1,6 +1,6 @@
 # CortexAI
 
-CortexAI is an AI-powered chat workspace built with React and a Node.js/Express backend. It includes conversational AI, coding assistance, web search, and tools for working with PDFs and generating presentations.
+CortexAI is a generative-AI platform for automated content transformation, built with React and a Node.js/Express backend. It provides conversational AI, coding assistance, web search, PDF question answering, and presentation generation.
 
 ## Features
 
