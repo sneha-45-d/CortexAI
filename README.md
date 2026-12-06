@@ -143,6 +143,17 @@ npm run dev
 
 Open the local URL printed by Vite. The frontend calls the gateway at `http://localhost:8000` by default.
 
+## Deploy the frontend to Vercel
+
+Import this repository into Vercel and keep the project **Root Directory** set to the repository root. The root `vercel.json` installs dependencies from `frontend/`, runs the Vite production build, and publishes `frontend/dist/`.
+
+Add these environment variables in the Vercel project settings:
+
+- `VITE_FIREBASE_API_KEY`: the API key for your Firebase web app.
+- `VITE_SERVER_URL`: the public URL of your deployed CortexAI API gateway (not `localhost`).
+
+Add the deployed Vercel domain to Firebase Authentication's authorized domains. The Vercel configuration deploys only the frontend; MongoDB, Redis, and the backend services must be hosted and configured separately. Redeploy after changing environment variables.
+
 ## Tests and checks
 
 Run the backend tests from the relevant service directories:
