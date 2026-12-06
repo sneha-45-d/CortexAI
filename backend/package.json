@@ -1,14 +1,21 @@
 {
-  "name": "backend",
+  "name": "cortexai-backend",
+  "private": true,
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
   "type": "module",
+  "workspaces": [
+    "gateway",
+    "services/auth",
+    "services/chat",
+    "services/agent"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start:gateway": "npm run start --workspace=gateway",
+    "start:auth": "npm run start --workspace=auth",
+    "start:chat": "npm run start --workspace=chat",
+    "start:agent": "npm run start --workspace=agent",
+    "test": "npm run test --workspace=agent && npm run test --workspace=chat && node --test tests/railway-start.test.mjs"
   },
-  "author": "",
-  "license": "ISC",
   "dependencies": {
     "dotenv": "^17.4.2",
     "ioredis": "^6.0.0"

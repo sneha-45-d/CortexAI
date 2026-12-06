@@ -59,7 +59,7 @@ backend/
 
 ### 1. Install dependencies
 
-Install dependencies from each package directory:
+Install the frontend and backend workspace dependencies:
 
 ```sh
 cd frontend
@@ -67,22 +67,7 @@ npm install
 ```
 
 ```sh
-cd backend/gateway
-npm install
-```
-
-```sh
-cd backend/services/auth
-npm install
-```
-
-```sh
-cd backend/services/chat
-npm install
-```
-
-```sh
-cd backend/services/agent
+cd backend
 npm install
 ```
 
@@ -98,7 +83,7 @@ Create a `.env` file in the corresponding directory. The values below are names 
 | `backend/services/chat/.env` | `PORT` (default `8002`), `MONGODB_URL` |
 | `backend/services/agent/.env` | `PORT` (default `8003`), `MONGODB_URL`, `REDIS_URL` (default `redis://localhost:6379`), `GROQ_API_KEY`, `GROQ_MODEL` (default `openai/gpt-oss-120b`), `TAVILY_API_KEY`, optional `GROK_API_KEY`, `GROK_MODEL`, `CHAT_SERVICE_URL` (default `http://localhost:8002`), `APP_TIME_ZONE` (default `Asia/Kolkata`) |
 
-Place the Firebase Admin service-account file at `backend/services/auth/serviceAccountKey.json`. Configure the matching Firebase Web API key in `frontend/.env` and allow your local development domain in Firebase Authentication.
+For local development, place the Firebase Admin service-account file at `backend/services/auth/serviceAccountKey.json`. On Railway, set `FIREBASE_SERVICE_ACCOUNT_JSON` to the service-account JSON instead. Configure the matching Firebase Web API key in `frontend/.env` and allow your local development domain in Firebase Authentication.
 
 Keep `.env` files and `serviceAccountKey.json` private. Do not commit credentials or paste them into frontend source code.
 
@@ -154,17 +139,22 @@ Add these environment variables in the Vercel project settings:
 
 Add the deployed Vercel domain to Firebase Authentication's authorized domains. The Vercel configuration deploys only the frontend; MongoDB, Redis, and the backend services must be hosted and configured separately. Redeploy after changing environment variables.
 
+## Deploy the backend to Railway
+
+The backend runs as one Railway service. The repository-root npm workspace and `start` script install the backend packages and launch auth, chat, agent, and gateway together. The gateway is the public entry point; the other services communicate over the container's local network.
+
+Create one Railway service from this repository and leave its **Root Directory** at the repository root. Do not set a custom start command; Railway will use `npm start`. The Railway-provided `PORT` is used by the gateway, while the other services use internal ports `8001`-`8003`. The launcher defaults `NODE_ENV` to `production`.
+
+Add a Redis service to the same Railway project and set the backend service's `REDIS_URL` using Railway's **Add Reference** option. Set `MONGODB_URL` to a reachable MongoDB instance and `FIREBASE_SERVICE_ACCOUNT_JSON` to the Firebase Admin service-account JSON. Agent features also need `GROQ_API_KEY` and `TAVILY_API_KEY`; `GROK_API_KEY` is optional. The variable names are listed in [`backend/.env.example`](./backend/.env.example). Keep secret values in Railway Variables, never in Git.
+
+Generate a public domain for the backend service, then set the Vercel `VITE_SERVER_URL` to that URL. Add the Vercel domain to Firebase Authentication's authorized domains.
+
 ## Tests and checks
 
-Run the backend tests from the relevant service directories:
+Run the backend tests from the backend workspace root:
 
 ```sh
-cd backend/services/agent
-npm test
-```
-
-```sh
-cd backend/services/chat
+cd backend
 npm test
 ```
 

@@ -1,0 +1,19 @@
+{
+  "name": "cortexai",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "backend/gateway",
+    "backend/services/auth",
+    "backend/services/chat",
+    "backend/services/agent"
+  ],
+  "scripts": {
+    "start": "node backend/railway-start.js",
+    "test": "npm --prefix backend test"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "ioredis": "^6.0.0"
+  }
+}
