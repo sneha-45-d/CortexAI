@@ -19,11 +19,12 @@ app.use(
 );
 
 app.use(express.json({ limit: "20mb" }));
-app.use("/",router)
 
 app.get("/", (req, res) => {
   res.json({ message: "hello from chat" });
 });
+
+app.use("/", router);
 
 const startServer = () => {
   const server = app.listen(port, () => {

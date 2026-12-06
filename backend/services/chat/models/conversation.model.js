@@ -6,6 +6,15 @@ const conversationSchema=new mongoose.Schema({
     },
     userId:{
         type:String
+    },
+    documentName: {
+        type: String,
+        default: ""
+    },
+    documentContext: {
+        type: String,
+        default: "",
+        maxlength: 50000
     }
 },{
     timestamps:true

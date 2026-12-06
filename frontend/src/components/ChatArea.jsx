@@ -8,6 +8,7 @@ import { createConversation } from "../features/createConversation";
 import { setMessages, setArtifacts } from "../redux/messageSlice";
 import {
   addConversation,
+  setConversation,
   setSelectedConversation,
 } from "../redux/conversationSlice";
 import api from "../../utils/axios";
@@ -15,7 +16,8 @@ import api from "../../utils/axios";
 const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState("");
-  const { selectedConversation } = useSelector(
+  const [taskProgress, setTaskProgress] = useState(null);
+  const { conversations, selectedConversation } = useSelector(
     (state) => state.conversation
   );
 
@@ -85,16 +87,33 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
     prompt,
     conversation = selectedConversation,
     agentId = "chat",
-    attachment = null
+    attachment = null,
+    sourceText = "",
+    settings = {}
   ) => {
     const trimmedPrompt = prompt?.trim?.() ?? "";
+    const cleanSourceText = String(sourceText || "").trim();
     const requestPrompt = trimmedPrompt || (
-      attachment?.name?.toLowerCase().endsWith(".pptx")
-        ? "Convert this PowerPoint presentation to PDF."
-        : "Convert this PDF to PowerPoint."
+      settings.outputFormat === "pdf"
+        ? "Create a PDF from the provided content."
+        : settings.outputFormat === "pptx"
+          ? "Create a PowerPoint presentation from the provided content."
+          : attachment?.name?.toLowerCase().endsWith(".pptx")
+            ? "Convert this PowerPoint presentation to PDF."
+            : attachment?.name?.toLowerCase().endsWith(".pdf")
+              ? "Convert this PDF to PowerPoint."
+              : settings.mode === "translate"
+                ? `Translate the provided content into ${settings.language}.`
+                : settings.mode === "simplify"
+                  ? "Simplify the provided content."
+                  : settings.mode === "professional"
+                    ? "Rewrite the provided content professionally."
+                    : settings.mode === "educational"
+                      ? "Turn the provided content into educational material."
+                      : "Summarize the provided content."
     );
 
-    if (!trimmedPrompt && !attachment) return;
+    if (!trimmedPrompt && !attachment && !cleanSourceText) return;
 
     // Selected agent → trim + lowercase
     const normalizedAgentId = String(agentId || "chat")
@@ -103,8 +122,10 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
 
     setIsLoading(true);
     setLoadingLabel("Thinking...");
+    setTaskProgress(null);
 
     let activeConversation = conversation;
+    let latestTaskProgress = null;
 
     // Create conversation if there is no selected conversation
     if (!activeConversation) {
@@ -149,6 +170,9 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
       content: [
         requestPrompt,
         attachment ? `Attached file: ${attachment.name}` : "",
+        cleanSourceText
+          ? `Pasted content: ${cleanSourceText.slice(0, 240)}${cleanSourceText.length > 240 ? "..." : ""}`
+          : "",
       ].filter(Boolean).join("\n"),
     };
 
@@ -187,11 +211,63 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
       }))
       : [];
 
+    const syncConversationId = (conversationId) => {
+      if (!conversationId || String(conversationId) === String(activeConversation?._id)) return;
+
+      const oldConversationId = activeConversation?._id;
+      const persistedConversation = { ...activeConversation, _id: conversationId };
+      const updatedConversations = (conversations || []).filter(
+        (item) => String(item?._id) !== String(oldConversationId)
+      );
+      dispatch(setConversation([persistedConversation, ...updatedConversations]));
+      dispatch(setSelectedConversation(persistedConversation));
+
+      try {
+        const raw = localStorage.getItem("cortex-messages");
+        const stored = raw ? JSON.parse(raw) : {};
+        if (oldConversationId) delete stored[oldConversationId];
+        localStorage.setItem("cortex-messages", JSON.stringify(stored));
+      } catch (error) {
+        console.warn("Could not migrate the local chat cache:", error);
+      }
+
+      activeConversation = persistedConversation;
+    };
+
+    const syncConversationTitle = () => {
+      if (!activeConversation?._id || activeConversation.title && activeConversation.title !== "New Chat") {
+        return;
+      }
+
+      const titleText = requestPrompt.trim();
+      const title = titleText.length > 40
+        ? `${titleText.slice(0, 37).trim()}...`
+        : titleText || "New Chat";
+      const updatedConversation = { ...activeConversation, title };
+      const updatedConversations = (conversations || []).map((item) =>
+        String(item?._id) === String(updatedConversation._id) ? updatedConversation : item
+      );
+      if (!updatedConversations.some((item) => String(item?._id) === String(updatedConversation._id))) {
+        updatedConversations.unshift(updatedConversation);
+      }
+      dispatch(setConversation(updatedConversations));
+      dispatch(setSelectedConversation(updatedConversation));
+      activeConversation = updatedConversation;
+
+      try {
+        localStorage.setItem("cortex-conversations", JSON.stringify(updatedConversations));
+      } catch (error) {
+        console.warn("Could not update the local conversation title:", error);
+      }
+    };
+
     try {
-      const { data } = await api.post("/api/agent/chat", {
+      const { data: acceptedTask } = await api.post("/api/agent/chat", {
         prompt: requestPrompt,
 
-        conversationId: activeConversation?._id,
+        conversationId: String(activeConversation?._id || "").startsWith("local-")
+          ? undefined
+          : activeConversation?._id,
 
         // Send lowercase + trimmed agent
         agentId: normalizedAgentId,
@@ -199,7 +275,50 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
         messages: safeHistory,
 
         attachment,
+        sourceText: cleanSourceText,
+        settings,
       });
+
+      syncConversationId(acceptedTask?.conversationId);
+      let data = acceptedTask;
+
+      if (acceptedTask?.taskId) {
+        const startedAt = Date.now();
+        while (Date.now() - startedAt < 4 * 60 * 1000) {
+          const { data: progress } = await api.get(
+            `/api/agent/tasks/${encodeURIComponent(acceptedTask.taskId)}`
+          );
+          latestTaskProgress = progress;
+          setTaskProgress(progress);
+
+          const currentStep = progress.steps?.find(
+            (step) => step.id === progress.currentStepId
+          );
+          setLoadingLabel(
+            progress.status === "queued"
+              ? "Starting your task..."
+              : currentStep?.label || "Completing your task..."
+          );
+
+          if (progress.status === "failed") {
+            throw new Error(progress.error || "The agent task failed.");
+          }
+          if (progress.status === "completed") {
+            data = progress.result;
+            break;
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 750));
+        }
+
+        if (data === acceptedTask) {
+          throw new Error("This task is taking longer than expected. Please try again shortly.");
+        }
+      }
+      if (!data || !(data.message || data.response || data.aiResponse)) {
+        throw new Error("The agent task completed without a response.");
+      }
+      syncConversationId(data?.conversationId);
+      syncConversationTitle();
 
       const aiText =
         data?.message ||
@@ -239,6 +358,9 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
       dispatch(setMessages(finalMessages));
 
       persistLocalMessages(finalMessages);
+      setTaskProgress(
+        latestTaskProgress?.status === "failed" ? latestTaskProgress : null
+      );
       setIsLoading(false);
       setLoadingLabel("");
       return data;
@@ -262,6 +384,7 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
       dispatch(setMessages(finalMessages));
 
       persistLocalMessages(finalMessages);
+      setTaskProgress(null);
 
       console.error(
         "Agent request failed:",
@@ -284,6 +407,7 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
         <MessageList
           isLoading={isLoading}
           loadingLabel={loadingLabel}
+          taskProgress={taskProgress}
         />
 
         <ChatInput

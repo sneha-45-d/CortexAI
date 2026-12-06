@@ -14,7 +14,7 @@ useEffect(() => {
   };
 
   getUser();
-}, []);
+}, [dispatch]);
 
 return <Home />;
 }

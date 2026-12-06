@@ -6,8 +6,12 @@ CortexAI is a generative-AI platform for automated content transformation, built
 
 - Chat interface with conversation history
 - Google sign-in using Firebase Authentication
-- AI chat, coding, and web-search agents
-- PDF question answering and presentation generation
+- Auto routing plus specialized Chat, Coding, Search, PDF, and PPT agents
+- Backend task tracking for multi-agent document-to-presentation workflows
+- PDF, DOCX, PPTX, and TXT intake, plus pasted-text transformation
+- PDF question answering, text extraction, and presentation generation
+- Transformation modes with output format, length, language, tone, audience, and complexity settings
+- User-scoped conversation and generated-output persistence
 - Redis-backed shared memory
 
 ## Project structure
@@ -73,6 +77,18 @@ npm run dev
 ```
 
 Vite prints the local frontend URL when it starts. The gateway proxies authentication, chat, and agent requests to the corresponding services.
+Chat and agent APIs require an authenticated session, and the gateway verifies the
+same Redis session again in the internal services. Agent requests are accepted as
+background tasks and return a `taskId`; the frontend polls
+`GET /api/agent/tasks/:taskId` for server-recorded step states and the completed result.
+Research steps use Tavily results and include only source URLs returned by the provider.
+Uploaded PDF/PPTX text is retained on its conversation (up to 50,000 extracted
+characters) for follow-up questions. DOCX and TXT uploads and pasted content are
+also normalized into conversation document context (up to 50,000 characters).
+The current output selector generates PDF and PPTX files; DOCX export is planned
+for a later implementation phase. Before model calls, document excerpts and
+conversation history are bounded and completion lengths are capped to reduce
+provider token-per-minute failures on large uploads.
 
 ## Checks
 

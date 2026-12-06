@@ -1,8 +1,8 @@
 import { useSelector } from "react-redux";
 import MessageBubble from "./MessageBubble";
-import { LoaderCircle } from "lucide-react";
+import { CircleAlert, LoaderCircle } from "lucide-react";
 
-const MessageList = ({ isLoading = false, loadingLabel = "" }) => {
+const MessageList = ({ isLoading = false, loadingLabel = "", taskProgress = null }) => {
   const { selectedConversation } = useSelector(
     (state) => state.conversation
   );
@@ -48,10 +48,39 @@ const MessageList = ({ isLoading = false, loadingLabel = "" }) => {
                 artifacts={Array.isArray(msg.artifacts) ? msg.artifacts : []}
               />
             ))}
-            {isLoading && (
-              <div className="mb-4 flex items-center gap-2 text-sm text-violet-200" role="status" aria-live="polite">
-                <LoaderCircle size={16} className="animate-spin" />
-                {loadingLabel || "Working..."}
+            {(isLoading || taskProgress?.status === "failed") && (
+              <div className="mb-5 rounded-xl border border-indigo-400/15 bg-indigo-400/[0.04] px-4 py-3 text-sm text-violet-100" role="status" aria-live="polite">
+                <div className="flex items-center gap-2">
+                  {taskProgress?.status === "failed"
+                    ? <CircleAlert size={16} className="text-red-300" />
+                    : <LoaderCircle size={16} className="animate-spin text-indigo-300" />}
+                  <span>
+                    {taskProgress?.status === "failed"
+                      ? `Task failed: ${taskProgress.error || "An agent step could not be completed."}`
+                      : loadingLabel || "Working..."}
+                  </span>
+                </div>
+                {taskProgress?.steps?.length > 0 && (
+                  <ol className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                    {taskProgress.steps.map((step) => (
+                      <li
+                        key={step.id}
+                        className={`flex items-center gap-2 text-xs ${
+                          step.status === "completed"
+                            ? "text-emerald-300"
+                            : step.status === "running"
+                              ? "text-indigo-200"
+                              : step.status === "failed"
+                                ? "text-red-300"
+                                : "text-slate-500"
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                        {step.label}
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             )}
           </div>

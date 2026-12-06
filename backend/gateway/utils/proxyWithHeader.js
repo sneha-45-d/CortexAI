@@ -7,6 +7,7 @@ export const proxyWithHeader = (serviceUrl) =>
        proxyReqOpts.headers = proxyReqOpts.headers || {};
        proxyReqOpts.headers["x-user-id"] =
          srcReq.user.userID || srcReq.user.userId;
+       proxyReqOpts.headers["x-session-id"] = srcReq.sessionId;
      }
      return proxyReqOpts;
     },

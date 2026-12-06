@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LogOut,
+  CreditCard,
   MessageSquare,
   PanelLeftIcon,
   PenSquare,
@@ -14,23 +15,26 @@ import { getConversation } from "../features/getConversation";
 import { createConversation } from "../features/createConversation";
 import {
   addConversation,
+  removeConversation,
   setConversation,
   setSelectedConversation,
 } from "../redux/conversationSlice";
+import { setArtifacts, setMessages } from "../redux/messageSlice";
 
-function SideBar({ onGoogleLogin, onGoogleLogout }) {
+function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
+  const [avatarErrorFor, setAvatarErrorFor] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
+  const [deletingConversationId, setDeletingConversationId] = useState(null);
+  const [chatActionError, setChatActionError] = useState("");
   const dispatch = useDispatch();
   const userData = useSelector((state) => state.user?.userData);
   const { conversations = [], selectedConversation } = useSelector(
     (state) => state.conversation
   );
 
-  useEffect(() => {
-    setAvatarError(false);
-  }, [userData?.avatar, userData?.email]);
+  const avatarKey = userData?.avatar || userData?.email || "";
+  const avatarError = avatarErrorFor === avatarKey;
 
   useEffect(() => {
     const getConv = async () => {
@@ -95,17 +99,93 @@ function SideBar({ onGoogleLogin, onGoogleLogout }) {
     dispatch(setSelectedConversation(conversation));
   };
 
+  const handleDeleteConversation = async (event, conversation) => {
+    event.stopPropagation();
+    const conversationId = conversation?._id;
+    if (!conversationId || deletingConversationId) return;
+
+    setDeletingConversationId(conversationId);
+    setChatActionError("");
+
+    try {
+      if (!String(conversationId).startsWith("local-")) {
+        await api.delete(
+          `/api/chat/delete-conversation/${encodeURIComponent(conversationId)}`
+        );
+      }
+
+      const remaining = conversations.filter(
+        (item) => String(item?._id) !== String(conversationId)
+      );
+      const deletedSelected =
+        String(selectedConversation?._id) === String(conversationId);
+
+      dispatch(removeConversation(conversationId));
+
+      try {
+        const raw = localStorage.getItem("cortex-messages");
+        const storedMessages = raw ? JSON.parse(raw) : {};
+        delete storedMessages[conversationId];
+        localStorage.setItem("cortex-messages", JSON.stringify(storedMessages));
+      } catch (error) {
+        console.warn("Could not remove the local chat cache:", error);
+      }
+      try {
+        localStorage.setItem("cortex-conversations", JSON.stringify(remaining));
+      } catch (error) {
+        console.warn("Could not update the local chat list cache:", error);
+      }
+
+      if (deletedSelected) {
+        dispatch(setMessages([]));
+        dispatch(setArtifacts([]));
+        dispatch(setSelectedConversation(remaining[0] || null));
+      }
+    } catch (error) {
+      console.error("Failed to delete conversation:", error);
+      setChatActionError(
+        error?.response?.data?.message || "Could not delete this chat. Please try again."
+      );
+    } finally {
+      setDeletingConversationId(null);
+    }
+  };
+
   const handleClearAllConversations = async () => {
+    setChatActionError("");
     try {
       await api.delete("/api/chat/delete-all-conversations");
       dispatch(setConversation([]));
       dispatch(setSelectedConversation(null));
+      dispatch(setMessages([]));
+      dispatch(setArtifacts([]));
 
-      const starter = { _id: `local-${Date.now()}`, title: "New Chat" };
-      dispatch(addConversation(starter));
-      dispatch(setSelectedConversation(starter));
+      try {
+        localStorage.removeItem("cortex-conversations");
+        localStorage.removeItem("cortex-messages");
+      } catch (error) {
+        console.warn("Could not clear the local chat cache:", error);
+      }
+
+      const created = await createConversation("New Chat");
+      const starter =
+        created && !Array.isArray(created)
+          ? created
+          : Array.isArray(created) && created.length > 0
+            ? created[0]
+            : null;
+
+      if (starter) {
+        dispatch(addConversation(starter));
+        dispatch(setSelectedConversation(starter));
+      } else {
+        setChatActionError("Chats were deleted, but a new chat could not be created.");
+      }
     } catch (error) {
       console.error("Failed to clear conversations:", error);
+      setChatActionError(
+        error?.response?.data?.message || "Could not delete chats. Please try again."
+      );
     }
   };
 
@@ -138,9 +218,14 @@ function SideBar({ onGoogleLogin, onGoogleLogout }) {
               <span className="text-[16px] font-semibold tracking-tight text-white">
                 CortexAI
               </span>
-              <span className="rounded-full border border-indigo-600/30 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium tracking-wide text-indigo-400">
-                free
-              </span>
+              <button
+                type="button"
+                onClick={onOpenBilling}
+                className="rounded-full border border-indigo-600/30 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium tracking-wide text-indigo-300 transition hover:border-indigo-400/40 hover:bg-indigo-500/20"
+                aria-label="Open plan and billing"
+              >
+                Free plan
+              </button>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -177,6 +262,11 @@ function SideBar({ onGoogleLogin, onGoogleLogout }) {
 
       {!collapsed && (
         <div className="flex-1 overflow-y-auto px-3 py-4">
+          {chatActionError && (
+            <p role="alert" className="mb-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              {chatActionError}
+            </p>
+          )}
           {conversations.length === 0 ? (
             <p className="px-2 py-3 text-center text-sm text-slate-500">
               No recent conversations
@@ -187,24 +277,39 @@ function SideBar({ onGoogleLogin, onGoogleLogout }) {
                 const isSelected = selectedConversation?._id === conversation._id;
 
                 return (
-                  <button
+                  <div
                     key={conversation._id}
-                    onClick={() => handleSelectConversation(conversation)}
-                    className={`group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                    className={`group flex w-full items-center gap-1 rounded-lg pr-1 text-sm transition-colors ${
                       isSelected
                         ? "bg-indigo-500/15 text-white"
                         : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
                     }`}
                   >
-                    <span
-                      className={`h-2 w-2 shrink-0 rounded-full transition-all ${
-                        isSelected
-                          ? "bg-indigo-500 opacity-100"
-                          : "bg-transparent opacity-0 group-hover:bg-slate-500 group-hover:opacity-100"
-                      }`}
-                    />
-                    <span className="truncate">{conversation.title || "New Chat"}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectConversation(conversation)}
+                      className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
+                    >
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full transition-all ${
+                          isSelected
+                            ? "bg-indigo-500 opacity-100"
+                            : "bg-transparent opacity-0 group-hover:bg-slate-500 group-hover:opacity-100"
+                        }`}
+                      />
+                      <span className="truncate">{conversation.title || "New Chat"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => handleDeleteConversation(event, conversation)}
+                      disabled={deletingConversationId !== null}
+                      aria-label={`Delete ${conversation.title || "chat"}`}
+                      title="Delete chat"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 opacity-0 transition hover:bg-red-500/15 hover:text-red-300 group-hover:opacity-100 focus:opacity-100 disabled:cursor-wait disabled:opacity-40"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -224,7 +329,7 @@ function SideBar({ onGoogleLogin, onGoogleLogout }) {
                 <img
                   src={userData.avatar}
                   alt={userData.name || userData.email || "User"}
-                  onError={() => setAvatarError(true)}
+                  onError={() => setAvatarErrorFor(avatarKey)}
                   className="h-9 w-9 rounded-full object-cover"
                 />
               ) : (
@@ -255,6 +360,18 @@ function SideBar({ onGoogleLogin, onGoogleLogout }) {
                     {userData.email || "No email available"}
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onOpenBilling?.();
+                  }}
+                  className="mb-2 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+                >
+                  <CreditCard size={14} />
+                  Plan & billing
+                </button>
 
                 <button
                   type="button"

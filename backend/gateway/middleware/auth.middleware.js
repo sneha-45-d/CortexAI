@@ -13,27 +13,48 @@ const parseCookies = (req) => {
   return cookies;
 };
 
-export const protect = async (req, res, next) => {
+const getSessionId = (req) => req.cookies?.session ?? parseCookies(req).session;
+
+const getSessionUser = async (req) => {
+  const sessionId = getSessionId(req);
+  if (!sessionId) return null;
+
+  const session = await redis.get(`session-${sessionId}`);
+  if (!session) return null;
+
+  const user = JSON.parse(session);
+  const userId = user?.userID || user?.userId || user?.id;
+  if (!userId || userId === "anonymous") return null;
+  return {
+    sessionId,
+    user: { ...user, userID: String(userId), userId: String(userId) },
+  };
+};
+
+export const optionalAuth = async (req, res, next) => {
   try {
-    const sessionId = req.cookies?.session ?? parseCookies(req).session;
-
-    if (!sessionId) {
-     req.user = { userId: "anonymous", userID: "anonymous" };
-     return next();
-    }
-
-    const session = await redis.get(`session-${sessionId}`);
-
-    if (!session) {
-     req.user = { userId: "anonymous", userID: "anonymous" };
-     return next();
-    }
-
-    req.user = JSON.parse(session);
+    const session = await getSessionUser(req);
+    req.user = session?.user || null;
+    req.sessionId = session?.sessionId || null;
     return next();
   } catch (error) {
-    req.user = { userId: "anonymous", userID: "anonymous" };
+    console.error("Session lookup failed:", error.message || error);
+    return res.status(503).json({ message: "Authentication service is temporarily unavailable." });
+  }
+};
+
+export const protect = async (req, res, next) => {
+  try {
+    const session = await getSessionUser(req);
+    if (!session?.user) {
+      return res.status(401).json({ message: "Sign in to continue." });
+    }
+    req.user = session.user;
+    req.sessionId = session.sessionId;
     return next();
+  } catch (error) {
+    console.error("Session lookup failed:", error.message || error);
+    return res.status(503).json({ message: "Authentication service is temporarily unavailable." });
   }
 };
 

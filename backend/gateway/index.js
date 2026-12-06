@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import proxy from "express-http-proxy";
 import cors from "cors";
 import morgan from "morgan";
-import { protect } from "./middleware/auth.middleware.js";
+import { optionalAuth, protect } from "./middleware/auth.middleware.js";
 import { proxyWithHeader } from "./utils/proxyWithHeader.js";
 
 dotenv.config();
@@ -38,9 +38,9 @@ const getCurrentUser = (req, res) => {
   return res.status(200).json({ user: req.user ?? null });
 };
 
-app.get("/api/me", protect, getCurrentUser);
+app.get("/api/me", optionalAuth, getCurrentUser);
 app.use("/api/chat", protect, proxyWithHeader(chatServiceUrl));
-app.use("/api/agent", protect, proxy(agentServiceUrl));
+app.use("/api/agent", protect, proxyWithHeader(agentServiceUrl));
 
 app.get("/", (req, res) => {
   res.json({ message: "hello from gateway" });
