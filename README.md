@@ -145,7 +145,7 @@ Open the local URL printed by Vite. The frontend calls the gateway at `http://lo
 
 ## Deploy the frontend to Vercel
 
-Import this repository into Vercel and keep the project **Root Directory** set to the repository root. The root `vercel.json` installs dependencies from `frontend/`, runs the Vite production build, and publishes `frontend/dist/`.
+Import this repository into Vercel and set the project **Root Directory** to `frontend`. The `vercel.json` commands then install dependencies in the frontend package, run the Vite production build, and publish `dist/`.
 
 Add these environment variables in the Vercel project settings:
 
