@@ -1,100 +1,166 @@
 # CortexAI
 
-CortexAI is a generative-AI platform for automated content transformation, built with React and a Node.js/Express backend. It provides conversational AI, coding assistance, web search, PDF question answering, and presentation generation.
+CortexAI is an AI-powered content transformation workspace. It analyzes documents and instructions, routes work to specialized agents, and turns source material into clear answers, research, PDFs, or editable presentations.
 
-## Features
+## What it does
 
-- Chat interface with conversation history
-- Google sign-in using Firebase Authentication
-- Auto routing plus specialized Chat, Coding, Search, PDF, and PPT agents
-- Backend task tracking for multi-agent document-to-presentation workflows
-- PDF, DOCX, PPTX, and TXT intake, plus pasted-text transformation
-- PDF question answering, text extraction, and presentation generation
-- Transformation modes with output format, length, language, tone, audience, and complexity settings
-- User-scoped conversation and generated-output persistence
-- Redis-backed shared memory
+- **Five specialized agents:** Chat, Coding, Search, PDF, and PPT. Auto routing selects an appropriate agent or workflow. CortexAI does not include an Image Agent.
+- **Document-based work:** Upload PDF, DOCX, PPTX, or TXT files, or paste text. The current upload limit is 7 MB per file; extracted or pasted source context is bounded to 50,000 characters.
+- **Transformation controls:** Choose a mode, output format, length, language, tone, audience, and complexity.
+- **Agent task tracking:** Eligible workflows run as backend tasks with recorded steps and progress, rather than a frontend-only progress animation.
+- **Conversation history:** Conversations are associated with the signed-in user and persisted by the chat service.
+- **Research:** The Search Agent uses Tavily results and returns source links supplied by the search provider.
+- **Voice input:** The chat composer can use the browser's Web Speech API. Browser support and microphone permission are required.
+- **Generated files:** The current output flow supports downloadable PDF and PPTX files.
 
-## Project structure
+## Current limitations
+
+- DOCX export, full document comparison, and some advanced transformation features are not implemented yet.
+- The billing screen is a UI preview. Prices and paid-plan features are proposals; checkout, subscriptions, and payment processing are not connected.
+- AI output depends on the configured model provider and should be reviewed before use.
+
+## Architecture
 
 ```text
-frontend/                     React + Vite application
+React + Vite frontend
+        |
+        v
+Express API gateway :8000
+  ├── Auth service   :8001
+  ├── Chat service   :8002
+  └── Agent service  :8003
+        |
+        ├── MongoDB (users, conversations, and agent tasks)
+        └── Redis   (sessions and shared agent memory)
+```
+
+```text
+frontend/                         React, Vite, Tailwind CSS
 backend/
-  gateway/                    API gateway (port 8000)
-  services/
-    auth/                      Authentication service (port 8001)
-    chat/                      Conversation service (port 8002)
-    agent/                     AI agent service (port 8003)
-  shared/                      Shared memory and Redis utilities
-  docker-compose.yml           Local Redis service
+  gateway/                        API gateway
+  services/auth/                  Firebase-backed authentication
+  services/chat/                  Conversation persistence
+  services/agent/                 Specialized agents and orchestration
+  shared/                         Redis and shared authentication helpers
+  docker-compose.yml              Local Redis service
 ```
 
 ## Requirements
 
-- Node.js and npm
-- MongoDB, for persistent user and conversation data
-- Redis, for shared memory features
-- Firebase project credentials
-- An AI provider API key (Groq is used by the chat, PDF, and presentation agents)
+- Node.js and npm (use a Node.js version supported by Vite 8)
+- MongoDB
+- Redis, or Docker to run the included Redis service
+- A Firebase project with Google sign-in enabled
+- A Groq API key for model-backed agent features
+- A Tavily API key for web research
+- An optional Grok API key for the Chat Agent
 
 ## Setup
 
-Run `npm install` from each of these directories:
+### 1. Install dependencies
 
-- `frontend/`
-- `backend/gateway/`
-- `backend/services/auth/`
-- `backend/services/chat/`
-- `backend/services/agent/`
+Install dependencies from each package directory:
 
-Configure environment variables in `.env` files in the relevant application directories. Do not commit credentials.
+```sh
+cd frontend
+npm install
+```
 
-| Directory | Variables |
+```sh
+cd backend/gateway
+npm install
+```
+
+```sh
+cd backend/services/auth
+npm install
+```
+
+```sh
+cd backend/services/chat
+npm install
+```
+
+```sh
+cd backend/services/agent
+npm install
+```
+
+### 2. Configure environment variables
+
+Create a `.env` file in the corresponding directory. The values below are names and local defaults; provide your own credentials and service URLs.
+
+| File location | Variables |
 | --- | --- |
-| `frontend/` | `VITE_FIREBASE_API_KEY`, `VITE_SERVER_URL` (defaults to `http://localhost:8000`) |
-| `backend/gateway/` | `PORT`, `AUTH_SERVICE`, `CHAT_SERVICE`, `AGENT_SERVICE` (default ports: 8000–8003) |
-| `backend/services/auth/` | `PORT`, `MONGODB_URL`; add your Firebase Admin SDK key as `serviceAccountKey.json` |
-| `backend/services/chat/` | `PORT`, `MONGODB_URL` |
-| `backend/services/agent/` | `PORT`, `MONGODB_URL`, `GROQ_API_KEY`, and `TAVILY_API_KEY` for web search; `GROK_API_KEY` is optional |
+| `frontend/.env` | `VITE_FIREBASE_API_KEY`, `VITE_SERVER_URL` (defaults to `http://localhost:8000`) |
+| `backend/gateway/.env` | `PORT` (default `8000`), `AUTH_SERVICE` (default `http://localhost:8001`), `CHAT_SERVICE` (default `http://localhost:8002`), `AGENT_SERVICE` (default `http://localhost:8003`), `REDIS_URL` (default `redis://localhost:6379`) |
+| `backend/services/auth/.env` | `PORT` (default `8001`), `MONGODB_URL`, `REDIS_URL` (default `redis://localhost:6379`) |
+| `backend/services/chat/.env` | `PORT` (default `8002`), `MONGODB_URL` |
+| `backend/services/agent/.env` | `PORT` (default `8003`), `MONGODB_URL`, `REDIS_URL` (default `redis://localhost:6379`), `GROQ_API_KEY`, `GROQ_MODEL` (default `openai/gpt-oss-120b`), `TAVILY_API_KEY`, optional `GROK_API_KEY`, `GROK_MODEL`, `CHAT_SERVICE_URL` (default `http://localhost:8002`), `APP_TIME_ZONE` (default `Asia/Kolkata`) |
 
-The Firebase Admin SDK key must be at `backend/services/auth/serviceAccountKey.json`. This file and `.env` files are excluded from Git. Use your own credentials and never add them to the repository.
+Place the Firebase Admin service-account file at `backend/services/auth/serviceAccountKey.json`. Configure the matching Firebase Web API key in `frontend/.env` and allow your local development domain in Firebase Authentication.
 
-Start Redis from the `backend/` directory:
+Keep `.env` files and `serviceAccountKey.json` private. Do not commit credentials or paste them into frontend source code.
+
+### 3. Start Redis
+
+From `backend/`:
 
 ```sh
 docker compose up -d redis
 ```
 
-Run each backend service in its own terminal, from its directory:
+Alternatively, point `REDIS_URL` to an existing Redis instance.
+
+### 4. Start the services
+
+Run each command in its own terminal, from the indicated directory:
 
 ```sh
+cd backend/services/auth
 npm run dev
 ```
 
-Start the frontend from `frontend/`:
-
 ```sh
+cd backend/services/chat
 npm run dev
 ```
 
-Vite prints the local frontend URL when it starts. The gateway proxies authentication, chat, and agent requests to the corresponding services.
-Chat and agent APIs require an authenticated session, and the gateway verifies the
-same Redis session again in the internal services. Agent requests are accepted as
-background tasks and return a `taskId`; the frontend polls
-`GET /api/agent/tasks/:taskId` for server-recorded step states and the completed result.
-Research steps use Tavily results and include only source URLs returned by the provider.
-Uploaded PDF/PPTX text is retained on its conversation (up to 50,000 extracted
-characters) for follow-up questions. DOCX and TXT uploads and pasted content are
-also normalized into conversation document context (up to 50,000 characters).
-The current output selector generates PDF and PPTX files; DOCX export is planned
-for a later implementation phase. Before model calls, document excerpts and
-conversation history are bounded and completion lengths are capped to reduce
-provider token-per-minute failures on large uploads.
-
-## Checks
-
-From `frontend/`, run the production build and linter:
+```sh
+cd backend/services/agent
+npm run dev
+```
 
 ```sh
-npm run build
+cd backend/gateway
+npm run dev
+```
+
+```sh
+cd frontend
+npm run dev
+```
+
+Open the local URL printed by Vite. The frontend calls the gateway at `http://localhost:8000` by default.
+
+## Tests and checks
+
+Run the backend tests from the relevant service directories:
+
+```sh
+cd backend/services/agent
+npm test
+```
+
+```sh
+cd backend/services/chat
+npm test
+```
+
+Run the frontend lint and production build:
+
+```sh
+cd frontend
 npm run lint
+npm run build
 ```
