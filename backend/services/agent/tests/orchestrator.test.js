@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildTaskSteps, resolveAgentId } from "../orchestrator.js";
 import { createPresentationFile } from "../ppt.agent.js";
+import { createPdfArtifact, extractPdfText } from "../pdf.agent.js";
 import JSZip from "jszip";
 import { searchAgent } from "../search.agent.js";
 import { createTask, getTask, updateTask } from "../taskStore.js";
@@ -226,4 +227,17 @@ test("generated PowerPoint output is a readable Office package", async () => {
   assert.ok(packageFile.file("[Content_Types].xml"));
   assert.ok(packageFile.file("ppt/presentation.xml"));
   assert.ok(packageFile.file("ppt/slides/slide1.xml"));
+});
+
+test("PDF text extraction works without a native DOMMatrix binding", async () => {
+  const artifact = await createPdfArtifact(
+    "This is searchable PDF text for a deployment compatibility check.",
+    "PDF deployment test"
+  );
+  const extracted = await extractPdfText({
+    name: artifact.fileName,
+    dataUrl: `data:application/pdf;base64,${artifact.content}`,
+  });
+
+  assert.match(extracted.text, /searchable PDF text/);
 });

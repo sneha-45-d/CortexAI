@@ -1,5 +1,5 @@
 import { ChatGroq } from "@langchain/groq";
-import { PDFParse } from "pdf-parse";
+import DOMMatrixPolyfill from "@thednp/dommatrix";
 import PDFDocument from "pdfkit";
 import { extractPptxText } from "./ppt.agent.js";
 import { limitHistory, trimPromptText } from "./utils/promptContext.js";
@@ -323,6 +323,11 @@ export const extractPdfText = async (pdf) => {
     throw new Error("The attached file is not a valid PDF.");
   }
 
+  if (!globalThis.DOMMatrix) {
+    globalThis.DOMMatrix = DOMMatrixPolyfill;
+  }
+
+  const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: pdfBuffer });
   try {
     const result = await parser.getText();
