@@ -2,7 +2,12 @@ import { useSelector } from "react-redux";
 import MessageBubble from "./MessageBubble";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 
-const MessageList = ({ isLoading = false, loadingLabel = "", taskProgress = null }) => {
+const MessageList = ({
+  isLoading = false,
+  loadingLabel = "",
+  taskProgress = null,
+  onSuggestionSelect,
+}) => {
   const { selectedConversation } = useSelector(
     (state) => state.conversation
   );
@@ -12,9 +17,9 @@ const MessageList = ({ isLoading = false, loadingLabel = "", taskProgress = null
   );
 
   const suggestions = [
-    "Write a Netflix Clone",
-    "Explain Redis",
-    "Build a dashboard",
+    { prompt: "Write a Netflix Clone", agentId: "coding" },
+    { prompt: "Explain Redis", agentId: "chat" },
+    { prompt: "Build a dashboard", agentId: "coding" },
   ];
 
   return (
@@ -89,12 +94,15 @@ const MessageList = ({ isLoading = false, loadingLabel = "", taskProgress = null
 
       {!selectedConversation && (
         <div className="mt-1 flex flex-wrap justify-center gap-2">
-          {suggestions.map((suggestion) => (
+          {suggestions.map(({ prompt, agentId }) => (
             <button
-              key={suggestion}
-              className="cursor-pointer rounded-lg border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-[12px] text-indigo-100 transition-colors duration-150 hover:bg-indigo-500/20 hover:text-white"
+              key={prompt}
+              type="button"
+              disabled={isLoading}
+              onClick={() => onSuggestionSelect?.(prompt, agentId)}
+              className="cursor-pointer rounded-lg border border-indigo-500/20 bg-indigo-500/10 px-3 py-1.5 text-[12px] text-indigo-100 transition-colors duration-150 hover:bg-indigo-500/20 hover:text-white disabled:cursor-wait disabled:opacity-50"
             >
-              {suggestion}
+              {prompt}
             </button>
           ))}
         </div>

@@ -409,6 +409,11 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts, onOpenMenu }) => {
           isLoading={isLoading}
           loadingLabel={loadingLabel}
           taskProgress={taskProgress}
+          onSuggestionSelect={(prompt, agentId) => {
+            void handleSendPrompt(prompt, selectedConversation, agentId).catch(
+              (error) => console.error("Suggested prompt failed:", error)
+            );
+          }}
         />
 
         <ChatInput
