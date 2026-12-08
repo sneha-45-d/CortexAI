@@ -92,7 +92,7 @@ const MessageList = ({
         )}
       </div>
 
-      {!selectedConversation && (
+      {(!selectedConversation || messages?.length === 0) && (
         <div className="mt-1 flex flex-wrap justify-center gap-2">
           {suggestions.map(({ prompt, agentId }) => (
             <button
