@@ -70,7 +70,7 @@ const workflow = [
 
 function LandingPage({ onLogin, isLoggingIn = false, loginError = "" }) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#080b14] text-slate-100">
+    <div className="relative h-[100dvh] overflow-x-hidden overflow-y-auto overscroll-contain bg-[#080b14] text-slate-100">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-56 left-1/2 h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-indigo-600/[0.12] blur-[120px]"

@@ -21,7 +21,13 @@ import {
 } from "../redux/conversationSlice";
 import { setArtifacts, setMessages } from "../redux/messageSlice";
 
-function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
+function SideBar({
+  onGoogleLogin,
+  onGoogleLogout,
+  onOpenBilling,
+  mobileOpen = false,
+  onCloseMobile,
+}) {
   const [collapsed, setCollapsed] = useState(false);
   const [avatarErrorFor, setAvatarErrorFor] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
@@ -54,6 +60,7 @@ function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
             if (nextConversation) {
               dispatch(addConversation(nextConversation));
               dispatch(setSelectedConversation(nextConversation));
+              onCloseMobile?.();
             }
           }
         }
@@ -65,7 +72,7 @@ function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
     if (userData) {
       getConv();
     }
-  }, [dispatch, userData]);
+  }, [dispatch, onCloseMobile, userData]);
 
   const handleCreateConversation = async () => {
     try {
@@ -83,6 +90,7 @@ function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
       if (nextConversation) {
         dispatch(addConversation(nextConversation));
         dispatch(setSelectedConversation(nextConversation));
+        onCloseMobile?.();
       }
     } catch (error) {
       console.error("Failed to create conversation:", error);
@@ -92,6 +100,7 @@ function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
       };
       dispatch(addConversation(fallbackConversation));
       dispatch(setSelectedConversation(fallbackConversation));
+      onCloseMobile?.();
     }
   };
 
@@ -198,15 +207,27 @@ function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
         .toUpperCase()
     : "G";
 
+  const handleSidebarToggle = () => {
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      onCloseMobile?.();
+      return;
+    }
+
+    setCollapsed((current) => !current);
+  };
+
   return (
     <aside
-      className={`flex h-full shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0f14] transition-all duration-300 ${
-        collapsed ? "w-[70px]" : "w-[270px]"
+      className={`fixed inset-y-0 left-0 z-40 flex h-[100dvh] w-[min(85vw,300px)] shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0f14] transition-all duration-300 lg:relative lg:inset-auto lg:z-auto lg:h-full ${
+        mobileOpen ? "translate-x-0" : "-translate-x-full"
+      } lg:translate-x-0 ${
+        collapsed ? "lg:w-[70px]" : "lg:w-[270px]"
       }`}
     >
       <div className="flex items-center gap-2.5 border-b border-white/[0.06] px-4 py-4">
         <button
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={handleSidebarToggle}
+          aria-label={mobileOpen ? "Close navigation menu" : "Collapse sidebar"}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-none bg-transparent text-slate-300 transition-colors duration-150 hover:bg-white/[0.05] hover:text-white"
         >
           <PanelLeftIcon size={16} />
@@ -287,7 +308,10 @@ function SideBar({ onGoogleLogin, onGoogleLogout, onOpenBilling }) {
                   >
                     <button
                       type="button"
-                      onClick={() => handleSelectConversation(conversation)}
+                      onClick={() => {
+                        handleSelectConversation(conversation);
+                        onCloseMobile?.();
+                      }}
                       className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
                     >
                       <span

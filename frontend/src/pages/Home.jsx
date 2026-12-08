@@ -17,11 +17,13 @@ function Home() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [artifactPanelOpen, setArtifactPanelOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
   const { userData, authChecked } = useSelector((state) => state.user);
   const artifacts = useSelector((state) => state.message.artifacts);
   const dispatch = useDispatch();
   const openArtifacts = useCallback(() => setArtifactPanelOpen(true), []);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
 
   const handleLogin = async (token) => {
     const { data } = await api.post("/api/auth/login", { token });
@@ -140,11 +142,24 @@ function Home() {
   }
 
   return (
-    <div className="h-screen flex bg-[#0d0f14] text-white overflow-hidden">
+    <div className="relative flex h-[100dvh] w-full overflow-hidden bg-[#0d0f14] text-white">
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={closeMobileMenu}
+          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+        />
+      )}
       <SideBar
         onGoogleLogin={googleLogin}
         onGoogleLogout={handleGoogleLogout}
-        onOpenBilling={() => setBillingOpen(true)}
+        onOpenBilling={() => {
+          setBillingOpen(true);
+          closeMobileMenu();
+        }}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={closeMobileMenu}
       />
       {billingOpen ? (
         <BillingPage onClose={() => setBillingOpen(false)} />
@@ -152,6 +167,7 @@ function Home() {
         <ChatArea
           artifactPanelOpen={artifactPanelOpen}
           onOpenArtifacts={openArtifacts}
+          onOpenMenu={() => setMobileMenuOpen(true)}
         />
       )}
       {!billingOpen && artifactPanelOpen && artifacts.length > 0 && (

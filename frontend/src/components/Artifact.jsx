@@ -44,7 +44,7 @@ function Artifact({ onClose }) {
      initial={{ opacity: 0, x: 12 }}
      animate={{ opacity: 1, x: 0 }}
      transition={{ duration: 0.2 }}
-     className="hidden h-full w-[250px] shrink-0 flex-col overflow-hidden border-l border-white/[0.06] lg:flex"
+     className="fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden border-l border-white/[0.06] bg-[#0d0f14] lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[250px] lg:shrink-0 lg:border-l lg:border-white/[0.06]"
    >
      <div className="flex h-full flex-col bg-[#0d0f14]">
        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-white/[0.06] px-4">

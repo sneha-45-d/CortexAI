@@ -13,7 +13,7 @@ import {
 } from "../redux/conversationSlice";
 import api from "../../utils/axios";
 
-const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
+const ChatArea = ({ artifactPanelOpen, onOpenArtifacts, onOpenMenu }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState("");
   const [taskProgress, setTaskProgress] = useState(null);
@@ -402,6 +402,7 @@ const ChatArea = ({ artifactPanelOpen, onOpenArtifacts }) => {
         <Nav
           artifactPanelOpen={artifactPanelOpen}
           onOpenArtifacts={onOpenArtifacts}
+          onOpenMenu={onOpenMenu}
         />
 
         <MessageList
