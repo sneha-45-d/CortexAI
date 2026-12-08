@@ -2,6 +2,10 @@
 
 CortexAI is an AI-powered content transformation workspace. It analyzes documents and instructions, routes work to specialized agents, and turns source material into clear answers, research, PDFs, or editable presentations.
 
+## Live Demo
+
+[Open CortexAI](https://cortex-ai-dusky-tau.vercel.app/)
+
 ## What it does
 
 - **Five specialized agents:** Chat, Coding, Search, PDF, and PPT. Auto routing selects an appropriate agent or workflow. CortexAI does not include an Image Agent.
