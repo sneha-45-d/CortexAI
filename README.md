@@ -17,11 +17,6 @@ CortexAI is an AI-powered content transformation workspace. It analyzes document
 - **Voice input:** The chat composer can use the browser's Web Speech API. Browser support and microphone permission are required.
 - **Generated files:** The current output flow supports downloadable PDF and PPTX files.
 
-## Current limitations
-
-- DOCX export, full document comparison, and some advanced transformation features are not implemented yet.
-- The billing screen is a UI preview. Prices and paid-plan features are proposals; checkout, subscriptions, and payment processing are not connected.
-- AI output depends on the configured model provider and should be reviewed before use.
 
 ## Architecture
 
